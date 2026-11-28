@@ -489,7 +489,7 @@ class IndividualContractCommunityModel(_CommunityModelBase):
         self.con["excess"] = self.m.addConstrs(
             (
                 self.var["import"][i, t]
-                - caps[self.members[i].consumer_id][t] 
+                - caps[self.members[i].consumer_id][t]
                 - self.var["excess"][i, t]
                 <= 0
                 for i in self.I
