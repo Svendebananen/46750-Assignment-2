@@ -170,7 +170,6 @@ def main() -> None:
         ),
     )
     community_output = RESULTS_DIR / args.community
-    community_output.mkdir(parents=True, exist_ok=True)
 
     if args.demo:
         import runpy
