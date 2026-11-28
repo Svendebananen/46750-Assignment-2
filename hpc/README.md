@@ -89,11 +89,11 @@ Question 2 submits `python main.py --q2-dp --q2-ir` with `--q2-time-limit` and `
 `hpc/config.sh`. `--q2-ir` runs cap-only DP, budget-balanced DP, and budget-balanced DP with individual rationality;
 the configured time limit applies separately to each DP solve. The default is 3600 seconds per solve (up to three
 hours total) and a 3:30 job wall time. Adjust `Q2_TIME_LIMIT` or `Q2_WALL` there to suit the queue's limits. Logs are
-written to `hpc/logs/q2_dp_ir_<jobid>.out` and `.err`; result tables, plots, and model outputs go to `results/base/`.
+written to `hpc/logs/q2_dp_ir_<jobid>.out` and `.err`; result tables, plots, and model outputs go to `results/base/q2/`.
 
 The HPC may improve the Question 2 result by allowing longer solves and using the allocated cores, but a smaller
 reported MIP gap or a better objective is not guaranteed. Compare the final `MIP gap` and runtime in the output or
-`results/base/dynamic_q2_steps.csv` with the PC run. If a solve reaches its time limit, Gurobi will use its best
+`results/base/q2/dynamic_q2_steps.csv` with the PC run. If a solve reaches its time limit, Gurobi will use its best
 available incumbent when one exists.
 
 For Question 3, each run prints `already solved, skipped` or `submitted (after <run>)`, and the evaluation job comes
@@ -124,7 +124,8 @@ Copy the results directory from the cluster:
 scp -r <DTU-user>@login1.hpc.dtu.dk:46750-Assignment-2/results/base results_HPC/
 ```
 
-This includes Question 2 result tables, plots, and model outputs in `results/base/`.
+This creates `results_HPC/base/` on the PC, with the Question 2 tables, plots and model outputs in
+`results_HPC/base/q2/`.
 
 ### Question 3 runs and evaluation
 
