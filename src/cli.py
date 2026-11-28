@@ -9,7 +9,7 @@ import argparse
 from pathlib import Path
 import unittest
 
-from src.data_loader import list_communities, load_community
+from src.data_loader import apply_final_soc_rule, list_communities, load_community
 from src.q1_analysis import Question1Experiment
 from src.q2_analysis import DynamicPricingExperiment
 from src.model import CommunityModel, ContractMode
@@ -152,11 +152,7 @@ def main() -> None:
         if args.unit_tests and not args.test:
             return
 
-    community = load_community(args.community, day=args.day)
-    if args.final_soc == "initial":
-        for m in community.members:
-            if m.has_battery:
-                m.battery_final_soc_kWh = m.battery_initial_soc_kWh
+    community = apply_final_soc_rule(load_community(args.community, day=args.day), args.final_soc)
     print(community.summary(), "\n")
     if args.members:
         for member in community.members:
@@ -236,7 +232,7 @@ def main() -> None:
     if args.q3 or args.q3_step1 or args.q3_runs or args.q3_evaluate or args.q3_figures:
         from src import q3_analysis
 
-        q3_community = load_community(args.community)
+        q3_community = apply_final_soc_rule(load_community(args.community), args.final_soc)
         q3_out = RESULTS_DIR / args.community / "q3"
         q3_out.mkdir(parents=True, exist_ok=True)
         if args.q3 or args.q3_step1:
@@ -254,7 +250,8 @@ def main() -> None:
         from src import q3_validation
 
         validation_args = [
-            "--community", args.community, "--q3-validation-time-limit", str(args.test_time_limit)
+            "--community", args.community, "--q3-validation-time-limit", str(args.test_time_limit),
+            "--final-soc", args.final_soc,
         ]
         if args.test_only is not None:
             validation_args.extend(["--q3-validation-only", *args.test_only])
