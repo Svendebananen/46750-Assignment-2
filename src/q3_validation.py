@@ -31,7 +31,7 @@ import pandas as pd
 
 from . import q3_scenario_data as sd
 from . import q3_scenario_generation as sg
-from .data_loader import load_community
+from .data_loader import apply_final_soc_rule, load_community
 from .model import CommunityContractCommunityModel, DynamicPricingCommunityModel, internal_price_of_C
 from .q3_plotting import plot_q3_validation
 from .q3_stochastic import StochasticDynamicPricingModel, evaluate_prices
@@ -93,6 +93,8 @@ def v1_scenarios(com, n: int, seed: int) -> bool:
 def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--community", default="base")
+    ap.add_argument("--final-soc", choices=("initial", "free"), default="initial",
+                    help="battery end-of-day state of charge: equal to the initial state (as in Q1 and Q2) or free")
     ap.add_argument("--q3-validation-time-limit", "--time-limit", dest="time_limit", type=float, default=300.0,
                     help="Question 3 validation: solver time limit in seconds per MIP")
     ap.add_argument("--q3-validation-n", "--n", dest="n", type=int, default=5,
@@ -106,7 +108,7 @@ def main(argv: list[str] | None = None) -> None:
     TL = args.time_limit
     out = RESULTS_DIR / args.community / "q3"
     out.mkdir(parents=True, exist_ok=True)
-    com = load_community(args.community)
+    com = apply_final_soc_rule(load_community(args.community), args.final_soc)
     results = {}
 
     if run("V1"):

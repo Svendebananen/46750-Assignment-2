@@ -40,7 +40,7 @@ import numpy as np
 import pandas as pd
 
 from . import q3_scenario_data as sd
-from .data_loader import load_community
+from .data_loader import apply_final_soc_rule, load_community
 from .model import CommunityContractCommunityModel, DynamicPricingCommunityModel, internal_price_of_C
 from .q3_plotting import plot_q3_uncertainty_impact
 from .q3_stochastic import StochasticDynamicPricingModel, benchmark_costs, evaluate_prices, risk_metrics
@@ -54,11 +54,8 @@ IR_RULE = "best"          # IR benchmark: "best" = min(R, I) per member and scen
 RUNS: dict[str, dict] = {
     "DP_BB": dict(label=r"$\mathcal{DP}^{BB}$", n=0, ir=False, time_limit=600),
     "DP_BB_IR": dict(label=r"$\mathcal{DP}^{BB,IR}$", n=0, ir=True, time_limit=1200, start="DP_BB"),
-    # starts from the kappa^IR = 100 solution on the same scenarios: kappa only enters the objective, so that solution
-    # is feasible here, while the DP_BB_IR prices +- 0.05 gave no feasible point in 2100 s with kappa^IR = 0.6.
-    # runs/SDPx_N5_kappa100 = the old runs/SDPx_N5 (kappa 100) with core_solution.npy, prices.csv, meta.json renamed q3_*
-    "SDPx_N5": dict(label=r"$\mathcal{SDP}^{x}$, N=5", n=5, time_limit=1800, start="SDPx_N5_kappa100",
-                    start_core=True, start_time_limit=300),
+    "SDPx_N5": dict(label=r"$\mathcal{SDP}^{x}$, N=5", n=5, time_limit=1800, start="DP_BB_IR", box=0.05,
+                    start_time_limit=300),
     "SDPcvar_N5": dict(label=r"$\mathcal{SDP}^{CVaR}$, N=5", n=5, objective="cvar", cvar_alpha=0.2, cvar_weight=0.5,
                        time_limit=1800, start="SDPx_N5", start_core=True),
     "SDPeps0_N5": dict(label=r"$\mathcal{SDP}^{\varepsilon=0}$, N=5", n=5, constraints="chance", epsilon=0.0,
@@ -245,6 +242,8 @@ def write_comparison_tex(table: pd.DataFrame, path: Path) -> None:
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--community", default="base")
+    ap.add_argument("--final-soc", choices=("initial", "free"), default="initial",
+                    help="battery end-of-day state of charge: equal to the initial state (as in Q1 and Q2) or free")
     ap.add_argument("--step1", action="store_true", help="DP's prices on the out-of-sample scenarios (figure 1)")
     ap.add_argument("--runs", action="store_true", help="solve the models of RUNS that are not solved yet")
     ap.add_argument("--evaluate", action="store_true", help="evaluate every solved run out of sample")
@@ -258,7 +257,7 @@ def main() -> None:
     ap.add_argument("--n-out", type=int, default=N_OUT)
     ap.add_argument("--seed-out", type=int, default=SEED_OUT)
     args = ap.parse_args()
-    com = load_community(args.community)
+    com = apply_final_soc_rule(load_community(args.community), args.final_soc)
     out = Path(args.out) if args.out else RESULTS_DIR / args.community / "q3"
     out.mkdir(parents=True, exist_ok=True)
     if args.list:

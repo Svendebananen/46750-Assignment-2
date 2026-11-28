@@ -416,6 +416,17 @@ def _contract(dso: dict, members: list[InputData], day: str, community_is_base: 
     )
 
 
+def apply_final_soc_rule(community: CommunityData, rule: str = "initial") -> CommunityData:
+    """Battery end-of-day state of charge of every member: "initial" = equal to its initial state (as in the reference
+    of the contract file; the default of every question), "free" = no end condition. Modifies and returns ``community``."""
+    if rule not in ("initial", "free"):
+        raise ValueError('final SOC rule must be "initial" or "free"')
+    for m in community.members:
+        if m.has_battery:
+            m.battery_final_soc_kWh = m.battery_initial_soc_kWh if rule == "initial" else None
+    return community
+
+
 def load_community(community: str = "base", day: str = "d1", data_dir: Path | str = DATA_DIR) -> CommunityData:
     """Read the shared files plus ``params_community_<community>.json`` and return a :class:`CommunityData`.
 
