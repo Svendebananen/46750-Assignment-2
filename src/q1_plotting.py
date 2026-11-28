@@ -142,7 +142,8 @@ def plot_member_benefits(
     positions = np.arange(len(asset_types))
     width = 0.65
     fig, ax = plt.subplots(figsize=(10, 6))
-    bottoms = np.zeros(len(asset_types))
+    pos_bottoms = np.zeros(len(asset_types))     # gains stack upwards, losses downwards
+    neg_bottoms = np.zeros(len(asset_types))
     for member in members:
         benefits = np.array(
             [
@@ -154,6 +155,7 @@ def plot_member_benefits(
         )
         if not np.any(benefits):
             continue
+        bottoms = np.where(benefits >= 0, pos_bottoms, neg_bottoms)
         ax.bar(
             positions,
             benefits,
@@ -161,7 +163,8 @@ def plot_member_benefits(
             bottom=bottoms,
             label=member.consumer_id,
         )
-        bottoms += benefits
+        pos_bottoms += np.maximum(benefits, 0.0)
+        neg_bottoms += np.minimum(benefits, 0.0)
     ax.axhline(0, color="black", linewidth=0.8)
     ax.set(
         title=f"{mode.upper()} contract: operating-cost benefit by asset type",
@@ -172,7 +175,7 @@ def plot_member_benefits(
     ax.grid(axis="y", alpha=0.25)
     ax.legend(title="Member", ncol=2)
     fig.tight_layout()
-    path = output_dir / "q1_member_benefits.png"
+    path = output_dir / f"q1_member_benefits_{mode}.png"
     fig.savefig(path, dpi=160)
     plt.close(fig)
     return path

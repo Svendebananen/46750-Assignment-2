@@ -173,7 +173,6 @@ and solver settings are dimensionless.
 - `write_latex(df, path, caption, label, digits)` — Inputs: table and LaTeX metadata. Writes a LaTeX table; returns no value.
 - `write_latex.fmt(v)` — Input: a table cell. Returns its formatted LaTeX representation.
 - `scaled_cap(com, f)` — Inputs: community and dimensionless cap factor. Returns a copy with scaled community/member capacities (kW).
-- `dual_settlement_costs(C, lam_C)` — Inputs: C results and internal prices (DKK/kWh). Returns member settlement costs (DKK).
 - `run_dp_case(com, args, out, plots)` — Inputs: community, run settings, output path, and plot flag. Returns results for C/R/I and DP steps.
 - `run_dp(com, args, results_dir)` — Inputs: community, run settings, and results directory. Runs Question 2 experiments; no return value.
 - `DynamicPricingExperiment.__init__(results_dir)` — Input: results directory. Initializes Question 2 output paths; no return value.
