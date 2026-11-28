@@ -235,6 +235,8 @@ def plot_dso_view(grid, output_dir: Path | str, beta: float = 0.75, base_phi: fl
     output_dir = Path(output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
     selected = grid[np.isclose(grid["beta"], beta)].sort_values("phi")
+    if selected.empty:
+        raise ValueError(f"the sweep has no beta = {beta}; add it to --q1-betas for the DSO view")
     phi = selected["phi"].to_numpy()
     colors = {"I": "tab:orange", "C": "tab:blue"}
     fig, ax = plt.subplots(figsize=(6.2, 3.9))
@@ -297,11 +299,11 @@ class Question1Plotter:
     def __init__(self, output_dir: Path | str):
         self.output_dir = Path(output_dir)
 
-    def gain_map(self, grid) -> Path:
-        return plot_gain_map(grid, self.output_dir)
+    def gain_map(self, grid, base: tuple[float, float] = (0.75, 1.3)) -> Path:
+        return plot_gain_map(grid, self.output_dir, base=base)
 
-    def dso_view(self, grid) -> Path:
-        return plot_dso_view(grid, self.output_dir)
+    def dso_view(self, grid, beta: float = 0.75, base_phi: float = 1.3) -> Path:
+        return plot_dso_view(grid, self.output_dir, beta=beta, base_phi=base_phi)
 
     def member_gains(self, members) -> Path:
         return plot_member_gains(members, self.output_dir)

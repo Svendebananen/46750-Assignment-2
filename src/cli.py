@@ -152,7 +152,8 @@ def main() -> None:
         if args.unit_tests and not args.test:
             return
 
-    community = apply_final_soc_rule(load_community(args.community, day=args.day), args.final_soc)
+    community = apply_final_soc_rule(load_community(args.community, day=args.day), args.final_soc,
+                                     args.battery_end_value)
     print(community.summary(), "\n")
     if args.members:
         for member in community.members:
@@ -232,7 +233,7 @@ def main() -> None:
     if args.q3 or args.q3_step1 or args.q3_runs or args.q3_evaluate or args.q3_figures:
         from src import q3_analysis
 
-        q3_community = apply_final_soc_rule(load_community(args.community), args.final_soc)
+        q3_community = apply_final_soc_rule(load_community(args.community, day=args.day), args.final_soc, 0.0)
         q3_out = RESULTS_DIR / args.community / "q3"
         q3_out.mkdir(parents=True, exist_ok=True)
         if args.q3 or args.q3_step1:

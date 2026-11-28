@@ -251,8 +251,9 @@ class Question1Experiment:
                 round(grid["pooling_value_C_vs_I"].min(), 2),
                 "DKK",
             )
-            print(f"  {plotter.gain_map(grid)}")
-            print("DSO view:", Question1Plotter(output_dir / "sweep").dso_view(grid))
+            beta, phi = community.contract.tariff_discount_ratio, community.contract.capacity_limit_daily_energy_factor
+            print(f"  {plotter.gain_map(grid, base=(beta, phi))}")
+            print("DSO view:", Question1Plotter(output_dir / "sweep").dso_view(grid, beta=beta, base_phi=phi))
 
         @staticmethod
         def _run_settlement(community, end_value: float, output_dir, plotter) -> None:

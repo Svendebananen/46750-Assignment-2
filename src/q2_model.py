@@ -110,6 +110,8 @@ class DynamicPricingCommunityModel(CommunityContractCommunityModel):
             upper = d.load_upper_kWh if d.load_upper_kWh is not None else [d.load_max_kWh] * d.n_hours
             L, dev = self.var["load"], self.var["deviation"]
             battery = _battery_parameters(d) if d.has_battery else None
+            if d.min_daily_energy_kWh is None:
+                D["min"][i].UB = 0.0              # no daily minimum: its multiplier must not enter the stationarity
 
             # ---- 5a: multipliers of this member's PV and battery
             # PV: hours without sun have both PV bounds binding (degenerate) -> no pair, PV is already forced to 0
