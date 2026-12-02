@@ -7,14 +7,15 @@ scenario s, the whole of model DP (model C's flows + every member's KKT system) 
     objective   = "expectation"   min  sum_s pi_s C_s                                            (SDP^x, risk neutral)
                   "cvar"          min  (1 - w) sum_s pi_s C_s + w (v + 1/a sum_s pi_s u_s)          (SDP^CVaR)
                                        u_s >= C_s - v, u_s >= 0, v free;  w = cvar_weight, a = cvar_alpha (tail share)
-    constraints = "expectation"   sum_s pi_s B_s = 0,   sum_s pi_s D_is <= sum_s pi_s C^R_is + zeta_i   (SDP^x)
-                  "chance"        b_s = 0  ->  B_s >= 0  and  D_is <= C^R_is + zeta_is,   sum_s pi_s b_s <= epsilon
+    constraints = "expectation"   sum_s pi_s B_s = 0,   sum_s pi_s D_is <= sum_s pi_s bench_is + zeta_i   (SDP^x)
+                  "chance"        b_s = 0  ->  B_s >= 0  and  D_is <= bench_is + zeta_is,   sum_s pi_s b_s <= epsilon
                                                                                                     (SDP^eps)
                                   epsilon = 0 enforces both in every scenario (no binaries b_s)
 
     C_s  = M_s + sum_i (D_is - sum_t x_t q_ist)          community cost of scenario s (model C's objective)
     B_s  = sum_i D_is - C_s = sum_it x_t q_ist - M_s     manager surplus of scenario s (payments - meter bill)
     D_is = member i's dual objective in scenario s       (= its cost, by strong duality; linear)
+    bench_is = IR benchmark of member i in scenario s    (``benchmark_costs``: min(C^R_is, C^I_is) in the runs)
 
 The objective also carries the price regularization rho sum_t |x_t - x_t^ref| and the IR penalty kappa^IR x zeta.
 The deterministic baseline DP over the expected parameters is the same class with ``[sd.expected_scenario(com)]``.
@@ -137,8 +138,8 @@ class StochasticDynamicPricingModel:
                  objective: str = "expectation", cvar_alpha: float = 0.2, cvar_weight: float = 0.5,
                  constraints: str = "expectation", epsilon: float = 0.0,
                  budget_balance: bool = True, ir_benchmark: list[dict[str, float]] | None = None,
-                 ir_penalty: float = 100.0, reg_weight: float = 1e-3, reg_reference=None,
-                 method: str = "SOS1", tight_M: bool = True, M_scale: float = 1.0, M_P: float = 50.0,
+                 ir_penalty: float = 0.6, reg_weight: float = 1e-3, reg_reference=None,
+                 method: str = "SOS1", tight_M: bool = True, M_scale: float = 1.2, M_P: float = 50.0,
                  M_D: float = 100.0, battery_end_soc_value_DKK_per_kWh: float = 0.0,
                  mip_gap: float = 1e-4, time_limit: float | None = None, mip_focus: int = 0,
                  bb_tol: float = 1e-4, start_prices=None, start_box: float = 0.0, start_time_limit: float = 60.0,

@@ -1,0 +1,56 @@
+{
+ "name": "SDPx_N7",
+ "label": "$\\mathcal{SDP}^{x}$, N=7",
+ "config": {
+  "label": "$\\mathcal{SDP}^{x}$, N=7",
+  "n": 7,
+  "time_limit": 1800,
+  "start": "SDPx_N5",
+  "box": 0.1,
+  "start_time_limit": 900
+ },
+ "status": "TIME_LIMIT",
+ "objective": 395.90225386254076,
+ "wall_time_s": 2700.9761810302734,
+ "seed_in": 1,
+ "ir_rule": "best",
+ "runtime_s": 1800.0672001838684,
+ "build_s": 2.1674224979942665,
+ "warm_start": {
+  "found": true,
+  "status": "TIME_LIMIT",
+  "objective": 397.55879300526055,
+  "runtime_s": 900.0499730110168,
+  "box": 0.1,
+  "start_used": true
+ },
+ "mip_gap": 0.054554116521417416,
+ "mip_bound": 374.30415617423193,
+ "size": {
+  "scenarios": 7,
+  "members": 16,
+  "variables": 56624,
+  "binaries": 0,
+  "constraints": 51586,
+  "sos": 20608,
+  "indicators": 0,
+  "complementarity_pairs": 20608
+ },
+ "objective_mode": "expectation",
+ "constraints_mode": "expectation",
+ "epsilon": 0.0,
+ "cvar_alpha": 0.2,
+ "cvar_weight": 0.5,
+ "budget_balance": true,
+ "ir": true,
+ "price_bound_X": 13.0,
+ "risk_term": 388.67873166079136,
+ "reg_term": 0.01836842475039685,
+ "ir_penalty_term": 7.2051537769988805,
+ "validation": {
+  "max_s_mu": 0.0,
+  "max_strong_duality_gap": 8.303339527060416e-07,
+  "max_excess_definition_error": 1.2185807918285718e-12,
+  "expected_surplus": -0.00010005614331465296
+ }
+}

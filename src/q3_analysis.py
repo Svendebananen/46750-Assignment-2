@@ -15,23 +15,25 @@ the individual contract I), as in Question 2. Price regularization towards C's i
 Step 1 (suggested step of the assignment): how do different draws of the profiles change the members' response at the
 prices of the deterministic model DP (expected parameters), and in turn the manager's cost, budget and the members'
 individual rationality? Writes to results/<community>/q3/:
-    step1_dp_oos_scenarios.csv   one row per out-of-sample scenario (cost components, surplus, exceedance)
-    step1_dp_oos_members.csv     one row per (scenario, member): cost, benchmark C^R_is, IR violation
-    step1_dp_oos_metrics.csv     distribution metrics (mean, quantiles, CVaR, frequencies)
+    q3_step1_dp_oos_scenarios.csv   one row per out-of-sample scenario (cost components, surplus, exceedance)
+    q3_step1_dp_oos_members.csv     one row per (scenario, member): cost, IR benchmark, IR violation
+    q3_step1_dp_oos_metrics.csv     distribution metrics (mean, quantiles, CVaR, frequencies)
     q3_uncertainty_impact.png    figure 1
 
 Runs (--runs): each one is solved once and saved to results/<community>/q3/runs/<name>/ (prices, in-sample scenario and
-member tables, meta.json with status, gap, bound, time and size); a run whose folder is complete is skipped, so the
-command can be restarted after an interruption. Each run is warm-started from the prices of the run it names in
+member tables, q3_meta.json with status, gap, bound, time, size and the settings of the run); a run whose folder is
+complete is skipped, so the command can be restarted after an interruption. A finished run solved with other settings
+(battery end-of-day rule, kappa^IR, IR benchmark) stops the command instead of being reused. Each run is warm-started from the prices of the run it names in
 "start" (see StochasticDynamicPricingModel.warm_start); the chain makes every start satisfy the run's requirements.
 
 Evaluation (--evaluate): every finished run's prices on the 100 out-of-sample scenarios, written next to the run
-(oos_scenarios.csv, oos_members.csv), and q3_comparison.csv / .tex: in-sample (targeted) and out-of-sample (achieved)
+(q3_oos_scenarios.csv, q3_oos_members.csv), and q3_comparison.csv / .tex: in-sample (targeted) and out-of-sample (achieved)
 metrics side by side for every model.
 """
 from __future__ import annotations
 
 import argparse
+import inspect
 import json
 import time
 from pathlib import Path
@@ -48,6 +50,19 @@ from .q3_stochastic import StochasticDynamicPricingModel, benchmark_costs, evalu
 RESULTS_DIR = Path(__file__).resolve().parent.parent / "results"
 SEED_IN, SEED_OUT, N_OUT = 1, 1000, 100
 IR_RULE = "best"          # IR benchmark: "best" = min(R, I) per member and scenario (as in Question 2); "R"; "I"
+FINAL_SOC = "initial"     # battery end-of-day charge = initial charge, as in Questions 1 and 2 (main.py --final-soc)
+
+
+def set_final_soc(com, rule: str = FINAL_SOC):
+    """Battery end-of-day state of charge of every member: "initial" = equal to its initial state (as in Questions 1
+    and 2), "free" = no end condition (the stored energy is then worth nothing, the batteries end empty). Modifies and
+    returns ``com``. Applied by every Question 3 entry point, so main.py --q3* and python -m src.q3_* use the same rule."""
+    if rule not in ("initial", "free"):
+        raise ValueError('final SOC rule must be "initial" or "free"')
+    for m in com.members:
+        if m.has_battery:
+            m.battery_final_soc_kWh = m.battery_initial_soc_kWh if rule == "initial" else None
+    return com
 
 # name -> settings. n = 0: the expected scenario only (the deterministic models). Order matters: a run starts from
 # the prices of an earlier one. box = how far the start may move the prices (DKK/kWh) to meet the run's requirements.
@@ -56,8 +71,10 @@ RUNS: dict[str, dict] = {
     "DP_BB_IR": dict(label=r"$\mathcal{DP}^{BB,IR}$", n=0, ir=True, time_limit=1200, start="DP_BB"),
     "SDPx_N5": dict(label=r"$\mathcal{SDP}^{x}$, N=5", n=5, time_limit=1800, start="DP_BB_IR", box=0.05,
                     start_time_limit=300),
+    # price start, as SDPx_N5: Gurobi rejected the completed core solution of SDPx_N5 (28/11), so the run ended at
+    # 433.2 DKK above that start (390.8)
     "SDPcvar_N5": dict(label=r"$\mathcal{SDP}^{CVaR}$, N=5", n=5, objective="cvar", cvar_alpha=0.2, cvar_weight=0.5,
-                       time_limit=1800, start="SDPx_N5", start_core=True),
+                       time_limit=1800, start="SDPx_N5", box=0.05, start_time_limit=300),
     "SDPeps0_N5": dict(label=r"$\mathcal{SDP}^{\varepsilon=0}$, N=5", n=5, constraints="chance", epsilon=0.0,
                        time_limit=1800, start="DP"),
     "SDPeps20_N5": dict(label=r"$\mathcal{SDP}^{\varepsilon=0.2}$, N=5", n=5, constraints="chance", epsilon=0.2,
@@ -68,8 +85,8 @@ RUNS: dict[str, dict] = {
                     start_time_limit=900),
     "SDPx_N7": dict(label=r"$\mathcal{SDP}^{x}$, N=7", n=7, time_limit=1800, start="SDPx_N5", box=0.1,
                     start_time_limit=900),
-    "SDPx_N10": dict(label=r"$\mathcal{SDP}^{x}$, N=10", n=10, time_limit=1800, start="SDPx_N5", box=0.1,
-                     start_time_limit=900),
+    "SDPx_N10": dict(label=r"$\mathcal{SDP}^{x}$, N=10", n=10, time_limit=1800, start="SDPx_N5", box=0.2,
+                     start_time_limit=1200),     # box 0.1 / 900 s found no feasible start (28/11)
 }
 # start: the run whose prices start this one ("DP": the cap-only DP, whose surplus of about +150 DKK meets budget
 # balance >= 0 in every scenario); start_core: start from that run's whole solution (x, flows, multipliers), which
@@ -80,7 +97,7 @@ MODEL_KEYS = ("objective", "cvar_alpha", "cvar_weight", "constraints", "epsilon"
 # ----------------------------------------------------------------------------------------------------------------------
 # Step 1
 # ----------------------------------------------------------------------------------------------------------------------
-def deterministic_dp(com, time_limit: float | None = None):
+def deterministic_dp(com, time_limit: float | None = 600):
     """DP on the expected parameters, regularized towards C's internal prices (as in Question 2)."""
     lam = c_prices(com)
     r = DynamicPricingCommunityModel(com, method="SOS1", reg_weight=1e-3, reg_reference=lam,
@@ -94,7 +111,8 @@ def c_prices(com) -> list[float]:
     return internal_price_of_C(C)
 
 
-def step1(com, out: Path, n_out: int = N_OUT, seed_out: int = SEED_OUT) -> pd.DataFrame:
+def step1(com, out: Path, n_out: int = N_OUT, seed_out: int = SEED_OUT, final_soc: str = FINAL_SOC) -> pd.DataFrame:
+    set_final_soc(com, final_soc)
     r, _ = deterministic_dp(com)
     x = r.hourly["posted_price"].to_numpy()
     oos = sd.draw_scenarios(com, n=n_out, seed=seed_out)
@@ -122,6 +140,27 @@ def in_sample(com, n: int, seed: int = SEED_IN) -> list[sd.Scenario]:
 
 def run_done(folder: Path) -> bool:
     return (folder / "q3_meta.json").exists() and (folder / "q3_prices.csv").exists()
+
+
+def final_soc_rule(com) -> str:
+    """Battery end-of-day rule of the loaded community: "initial", "free" or "mixed" (see set_final_soc)."""
+    rules = {"initial" if m.battery_final_soc_kWh == m.battery_initial_soc_kWh
+             else "free" if m.battery_final_soc_kWh is None else "mixed" for m in com.members if m.has_battery}
+    return rules.pop() if len(rules) == 1 else "mixed"
+
+
+def run_settings(com, cfg: dict) -> dict:
+    """The settings a run's results depend on beyond its RUNS entry; stored in q3_meta.json and checked on reuse."""
+    default = inspect.signature(StochasticDynamicPricingModel).parameters["ir_penalty"].default
+    return {"final_soc": final_soc_rule(com), "ir_rule": IR_RULE, "ir_penalty": cfg.get("ir_penalty", default)}
+
+
+def check_settings(folder: Path, com, cfg: dict) -> None:
+    """Stop if the finished run in ``folder`` was solved with other settings (runs from before this check pass)."""
+    stored = json.loads((folder / "q3_meta.json").read_text(encoding="utf-8")).get("settings")
+    now = run_settings(com, cfg)
+    if stored is not None and stored != now:
+        raise RuntimeError(f"{folder} was solved with {stored}, now {now}: move the folder away or use --force")
 
 
 def load_prices(folder: Path) -> np.ndarray:
@@ -160,14 +199,17 @@ def solve_run(com, name: str, cfg: dict, runs_dir: Path, lam, scale: float = 1.0
     r.scenarios.to_csv(folder / "q3_in_sample_scenarios.csv", index=False)
     r.members.to_csv(folder / "q3_in_sample_members.csv", index=False)
     meta = {"name": name, "label": cfg["label"], "config": cfg, "status": r.status, "objective": r.objective,
-            "wall_time_s": time.time() - t0, "seed_in": SEED_IN, "ir_rule": IR_RULE, **r.meta}
+            "wall_time_s": time.time() - t0, "seed_in": SEED_IN, "ir_rule": IR_RULE,
+            "settings": run_settings(com, cfg), **r.meta}
     (folder / "q3_meta.json").write_text(json.dumps(meta, indent=1, default=lambda o: o.tolist()
                                                  if hasattr(o, "tolist") else str(o)), encoding="utf-8")
     ws = r.meta.get("warm_start") or {}
     print(f"[{name}] {r.summary()} | start found {ws.get('found')}, used {ws.get('start_used')}", flush=True)
 
 
-def run_all(com, out: Path, only=None, force: bool = False, scale: float = 1.0, threads: int = 0) -> None:
+def run_all(com, out: Path, only=None, force: bool = False, scale: float = 1.0, threads: int = 0,
+            final_soc: str = FINAL_SOC) -> None:
+    set_final_soc(com, final_soc)
     runs_dir = out / "runs"
     lam = c_prices(com)
     failures = []
@@ -175,6 +217,7 @@ def run_all(com, out: Path, only=None, force: bool = False, scale: float = 1.0, 
         if only and name not in only:
             continue
         if run_done(runs_dir / name) and not force:
+            check_settings(runs_dir / name, com, cfg)
             print(f"[{name}] already solved, skipped", flush=True)
             continue
         print(f"[{name}] solving (time limit {cfg['time_limit'] * scale:.0f} s) ...", flush=True)
@@ -190,7 +233,9 @@ def run_all(com, out: Path, only=None, force: bool = False, scale: float = 1.0, 
 # ----------------------------------------------------------------------------------------------------------------------
 # Evaluation
 # ----------------------------------------------------------------------------------------------------------------------
-def evaluate_all(com, out: Path, n_out: int = N_OUT, seed_out: int = SEED_OUT) -> pd.DataFrame:
+def evaluate_all(com, out: Path, n_out: int = N_OUT, seed_out: int = SEED_OUT,
+                 final_soc: str = FINAL_SOC) -> pd.DataFrame:
+    set_final_soc(com, final_soc)
     runs_dir = out / "runs"
     oos = sd.draw_scenarios(com, n=n_out, seed=seed_out)
     bench = benchmark_costs(com, oos, IR_RULE)
@@ -199,6 +244,7 @@ def evaluate_all(com, out: Path, n_out: int = N_OUT, seed_out: int = SEED_OUT) -
         folder = runs_dir / name
         if not run_done(folder):
             continue
+        check_settings(folder, com, RUNS[name])
         meta = json.loads((folder / "q3_meta.json").read_text(encoding="utf-8"))
         ev, mem = evaluate_prices(com, load_prices(folder), oos, benchmark=bench, label=name)
         ev.to_csv(folder / "q3_oos_scenarios.csv", index=False)
@@ -242,6 +288,8 @@ def write_comparison_tex(table: pd.DataFrame, path: Path) -> None:
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--community", default="base")
+    ap.add_argument("--final-soc", choices=("initial", "free"), default="initial",
+                    help="battery end-of-day state of charge: equal to the initial state (as in Q1 and Q2) or free")
     ap.add_argument("--step1", action="store_true", help="DP's prices on the out-of-sample scenarios (figure 1)")
     ap.add_argument("--runs", action="store_true", help="solve the models of RUNS that are not solved yet")
     ap.add_argument("--evaluate", action="store_true", help="evaluate every solved run out of sample")
@@ -255,7 +303,7 @@ def main() -> None:
     ap.add_argument("--n-out", type=int, default=N_OUT)
     ap.add_argument("--seed-out", type=int, default=SEED_OUT)
     args = ap.parse_args()
-    com = load_community(args.community)
+    com = set_final_soc(load_community(args.community), args.final_soc)
     out = Path(args.out) if args.out else RESULTS_DIR / args.community / "q3"
     out.mkdir(parents=True, exist_ok=True)
     if args.list:
@@ -265,13 +313,13 @@ def main() -> None:
         total = sum(c["time_limit"] for c in RUNS.values())
         print(f"  total time limits: {total / 3600:.1f} h (plus warm starts)")
     if args.step1:
-        step1(com, out, args.n_out, args.seed_out)
+        step1(com, out, args.n_out, args.seed_out, final_soc=args.final_soc)
     if args.runs:
         t0 = time.time()
-        run_all(com, out, args.only, args.force, args.time_scale, args.threads)
+        run_all(com, out, args.only, args.force, args.time_scale, args.threads, final_soc=args.final_soc)
         print(f"runs finished in {(time.time() - t0) / 3600:.2f} h", flush=True)
     if args.evaluate:
-        evaluate_all(com, out, args.n_out, args.seed_out)
+        evaluate_all(com, out, args.n_out, args.seed_out, final_soc=args.final_soc)
 
 
 if __name__ == "__main__":
