@@ -1,0 +1,58 @@
+{
+ "name": "SDPeps40_N5",
+ "label": "$\\mathcal{SDP}^{\\varepsilon=0.4}$, N=5",
+ "config": {
+  "label": "$\\mathcal{SDP}^{\\varepsilon=0.4}$, N=5",
+  "n": 5,
+  "constraints": "chance",
+  "epsilon": 0.4,
+  "time_limit": 1800,
+  "start": "SDPeps20_N5",
+  "start_core": true
+ },
+ "status": "TIME_LIMIT",
+ "objective": 386.3373817446251,
+ "wall_time_s": 1801.106328010559,
+ "seed_in": 1,
+ "ir_rule": "best",
+ "runtime_s": 1800.0642001628876,
+ "build_s": 1.2601800009724684,
+ "warm_start": {
+  "found": true,
+  "status": "core solution completed",
+  "objective": 387.40676316727513,
+  "runtime_s": 0.06376099586486816,
+  "box": 0.0,
+  "source": "core solution",
+  "start_used": true
+ },
+ "mip_gap": 0.0419491614829328,
+ "mip_bound": 370.13085253092635,
+ "size": {
+  "scenarios": 5,
+  "members": 16,
+  "variables": 40533,
+  "binaries": 5,
+  "constraints": 36849,
+  "sos": 14720,
+  "indicators": 85,
+  "complementarity_pairs": 14720
+ },
+ "objective_mode": "expectation",
+ "constraints_mode": "chance",
+ "epsilon": 0.4,
+ "cvar_alpha": 0.2,
+ "cvar_weight": 0.5,
+ "budget_balance": true,
+ "ir": true,
+ "price_bound_X": 13.0,
+ "risk_term": 372.1433705028729,
+ "reg_term": 0.01892953625295649,
+ "ir_penalty_term": 14.175081705501706,
+ "validation": {
+  "max_s_mu": 0.0,
+  "max_strong_duality_gap": 8.969387010893115e-08,
+  "max_excess_definition_error": 6.250048260048047e-07,
+  "expected_surplus": 1.7051127229789134
+ }
+}

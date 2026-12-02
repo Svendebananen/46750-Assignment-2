@@ -72,8 +72,8 @@ ssh <DTU-user>@login1.hpc.dtu.dk "mkdir -p 46750-Assignment-2/results/base/q3"
 scp -r results/base/q3/runs <DTU-user>@login1.hpc.dtu.dk:46750-Assignment-2/results/base/q3/
 ```
 
-Check on the cluster: `ls ~/46750-Assignment-2/results/base/q3/runs/SDPx_N5` lists `meta.json`, `prices.csv`,
-`core_solution.npy`, ... A run that was still solving on the PC is copied without `meta.json` and counts as not
+Check on the cluster: `ls ~/46750-Assignment-2/results/base/q3/runs/SDPx_N5` lists `q3_meta.json`, `q3_prices.csv`,
+`q3_core_solution.npy`, ... A run that was still solving on the PC is copied without `q3_meta.json` and counts as not
 solved.
 
 Run either or both submission commands from the repository folder on the cluster:
@@ -97,13 +97,16 @@ reported MIP gap or a better objective is not guaranteed. Compare the final `MIP
 available incumbent when one exists.
 
 For Question 3, each run prints `already solved, skipped` or `submitted (after <run>)`, and the evaluation job comes
-last. The evaluation job runs after all submitted runs, evaluates every run out of sample, and draws figures 2-4.
+last. The evaluation job runs when all submitted runs have ended (also if one failed), evaluates every finished run
+out of sample, and draws figures 2-4. A run that fails (e.g. `no solution, Gurobi status 9` in its `.err` file) keeps
+the runs that start from it pending for ever: `bjobs -l <jobid>` then says `Dependency condition invalid or never
+satisfied`. Kill those jobs with `bkill`, fix the cause and submit again; finished runs are skipped.
 
 | Command or file | Description |
 |---|---|
 | `bjobs` | Your jobs: `PEND` = waiting for the queue or for the run it starts from, `RUN` = solving |
 | `bkill <jobid> ...` | Cancel jobs (e.g. jobs submitted before the start runs were copied) |
-| `tail -f results/base/q3/runs/<run>/gurobi.log` | Follow a run's Gurobi log (`Ctrl+C` stops following) |
+| `tail -f results/base/q3/runs/<run>/q3_gurobi.log` | Follow a run's Gurobi log (`Ctrl+C` stops following) |
 | `hpc/logs/q3_<run>_<jobid>.out` / `.err` | Question 3 job output and errors |
 | `hpc/logs/q2_dp_ir_<jobid>.out` / `.err` | Question 2 job output and errors |
 

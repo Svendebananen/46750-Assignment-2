@@ -33,6 +33,7 @@ from . import q3_scenario_data as sd
 from . import q3_scenario_generation as sg
 from .data_loader import load_community
 from .model import CommunityContractCommunityModel, DynamicPricingCommunityModel, internal_price_of_C
+from .q3_analysis import set_final_soc
 from .q3_plotting import plot_q3_validation
 from .q3_stochastic import StochasticDynamicPricingModel, evaluate_prices
 
@@ -93,6 +94,8 @@ def v1_scenarios(com, n: int, seed: int) -> bool:
 def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--community", default="base")
+    ap.add_argument("--final-soc", choices=("initial", "free"), default="initial",
+                    help="battery end-of-day state of charge: equal to the initial state (as in Q1 and Q2) or free")
     ap.add_argument("--q3-validation-time-limit", "--time-limit", dest="time_limit", type=float, default=300.0,
                     help="Question 3 validation: solver time limit in seconds per MIP")
     ap.add_argument("--q3-validation-n", "--n", dest="n", type=int, default=5,
@@ -106,7 +109,7 @@ def main(argv: list[str] | None = None) -> None:
     TL = args.time_limit
     out = RESULTS_DIR / args.community / "q3"
     out.mkdir(parents=True, exist_ok=True)
-    com = load_community(args.community)
+    com = set_final_soc(load_community(args.community), args.final_soc)
     results = {}
 
     if run("V1"):
@@ -127,14 +130,18 @@ def main(argv: list[str] | None = None) -> None:
     exp_s = sd.expected_scenario(com)
     common = dict(budget_balance=False, reg_reference=lam, time_limit=TL)
     t = time.time()
-    dp = DynamicPricingCommunityModel(com, method="SOS1", reg_weight=1e-3, reg_reference=lam, time_limit=TL).build()
+    # mip_gap 1e-6: the DP default (1e-3) may stop at a member response 0.02 % above the optimum, where V2-V4 compare
+    # to 1e-6 (with the battery end-of-day rule it stops at 372.2400 DKK, the optimum is 372.1624 = C)
+    dp = DynamicPricingCommunityModel(com, method="SOS1", reg_weight=1e-3, reg_reference=lam, time_limit=TL,
+                                      mip_gap=1e-6).build()
     r_dp = dp.solve()
     x_dp = r_dp.hourly["posted_price"].to_numpy()
     print(f"     C cost {rC.objective:.6f} DKK | DP {r_dp.status} {r_dp.objective:.6f} DKK ({time.time() - t:.1f} s)")
 
     if run("V2"):
         t = time.time()
-        r1 = StochasticDynamicPricingModel(com, [exp_s], **common).build().solve()
+        # started from DP's prices, as V3: the MIP gap alone lets the search stop ~5e-5 DKK above the optimum
+        r1 = StochasticDynamicPricingModel(com, [exp_s], start_prices=x_dp, mip_gap=1e-6, **common).build().solve()
         d_obj, d_x = abs(r1.objective - r_dp.objective), float(np.abs(r1.prices - x_dp).max())
         results["V2"] = check("V2", "SDP on the expected scenario = DP", f"objective {r_dp.objective:.4f} DKK, same x",
                               f"{r1.objective:.4f} DKK; |d obj| {d_obj:.0e}, max |d x| {d_x:.0e}",

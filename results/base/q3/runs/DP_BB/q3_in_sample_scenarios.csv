@@ -1,0 +1,2 @@
+scenario,probability,cost,meter_bill,payments,surplus,energy,tariffs,penalty,exceedance_kWh,hours_above_cap,peak_kW,reference_energy_kWh,max_s_mu,max_strong_duality_gap,discomfort_pv
+0,1.0,372.18421135734087,176.20200526315773,176.20210526317,0.00010000001228149813,151.3638736842104,24.838131578947355,0.0,0.0,0,9.39,258.7199999999999,0.0,1.0516032489249483e-11,195.98220609418314

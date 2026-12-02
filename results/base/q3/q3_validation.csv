@@ -1,0 +1,7 @@
+check,test,expected,measured,tolerance,result
+V1,"Scenarios (N=5, seed 1)","theta in [0.8, 1.2], mean 1.0; E_min = ref. energy; indices recover draws; nested","theta in [0.801, 1.189], mean 1.011; all others hold",mean +-0.052,pass
+V2,SDP on the expected scenario = DP,"objective 372.1624 DKK, same x","372.1624 DKK; |d obj| 1e-13, max |d x| 0e+00",1e-06 / 1e-4,pass
+V3,SDP on 3 copies of it = DP,"objective 372.1624 DKK, same x","372.1624 DKK; |d obj| 6e-14, max |d x| 0e+00",1e-06 / 1e-4,pass
+V4,Evaluator at DP's prices = DP,cost 372.1624 DKK,372.1624 DKK; |d| 1e-13; surplus +163.77 DKK,1e-4,pass
+V5,"SDP, N=5: residuals and evaluator replay","s*mu = 0, D_is = cost_is; evaluator <= in-model cost","max s*mu 0e+00, max |D - cost| 7e-07; evaluator - in-model in [-0.004, -0.000] DKK",1e-6 / 1% of cost,pass
+V6,CVaR limit cases = expectation,objective 370.9583 DKK,"w=0: |d| 0e+00; alpha=1, w=1: |d| 6e-08",1e-4,pass

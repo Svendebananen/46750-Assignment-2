@@ -2,7 +2,9 @@
 # Submit the Question 3 runs to LSF, one job per run, each started when the run it starts from is done:
 #   bash hpc/submit_q3.sh                    # every run of src/q3_analysis.RUNS that is not solved yet
 #   bash hpc/submit_q3.sh SDPx_N3 SDPx_N7    # only these (their start runs must be solved or submitted too)
-# A last job evaluates every run out of sample and draws figures 2-4.  Logs: hpc/logs/.
+# A last job evaluates every run out of sample and draws figures 2-4; it waits until every run has ended, failed or
+# not, so it always runs. A run that fails keeps the runs that start from it pending for ever ("Dependency condition
+# invalid or never satisfied" in bjobs -l): kill those with bkill.  Logs: hpc/logs/.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 source hpc/config.sh
@@ -47,7 +49,7 @@ JOB
 done
 
 if (( ${#submitted[@]} )); then
-    cond=$(printf 'done(q3_%s) && ' "${submitted[@]}"); cond=${cond% && }
+    cond=$(printf 'ended(q3_%s) && ' "${submitted[@]}"); cond=${cond% && }
     bsub <<JOB
 #!/bin/bash
 #BSUB -J q3_evaluate
@@ -61,7 +63,7 @@ if (( ${#submitted[@]} )); then
 #BSUB -w "$cond"
 module load $PYTHON_MODULE $GUROBI_MODULE
 source $VENV/bin/activate
-python -m src.q3_analysis --evaluate --threads 2
+python -m src.q3_analysis --evaluate
 python -m src.q3_plotting
 JOB
     echo "q3_evaluate: submitted (after all runs)"
