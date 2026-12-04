@@ -15,6 +15,8 @@ if TYPE_CHECKING:
     from .model import Results
 
 
+
+
 # Question 2: dynamic pricing
 # ----------------------------------------------------------------------------------------------------------------------
 _RUN_COLOURS = ["tab:blue", "tab:orange", "tab:green"]          # one colour per DP step, the default matplotlib cycle
@@ -74,32 +76,38 @@ def plot_dp_prices(result: "Results", lambda_C: list[float], community, output_d
 
 def plot_dp_compare_prices(runs: dict, lambda_C: list[float], community, output_dir: Path | str,
                            tag: str = "dynamic_compare") -> Path:
-    """The DP steps on one hour axis: posted prices (top) and grid import against the cap (bottom)."""
+    """The DP steps on one hour axis: posted prices (top) and grid import against the cap (bottom).
+    Hour t is drawn as the interval [t, t+1), so every value is a step between two hour lines."""
     output_dir = Path(output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
     p, imp_price, exp_price = _meter_prices(community)
     cap = np.asarray(community.contract.capacity_limit_kW)
     first = next(iter(runs.values()))
     hours = np.asarray(first.hourly.index)
+    T = np.arange(len(hours) + 1)                                        # hour t is drawn on [t, t+1)
+    E = lambda y: np.append(np.asarray(y, dtype=float), float(np.asarray(y, dtype=float)[-1]))
 
     fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(10, 8), sharex=True)
     for k, (label, r) in enumerate(runs.items()):
-        ax1.plot(hours, r.hourly["posted_price"], color=_RUN_COLOURS[k], label=f"Posted price: {label}", linewidth=2)
-        ax2.plot(hours, r.hourly["import"], color=_RUN_COLOURS[k], label=f"Grid import: {label}", linewidth=2)
-    ax1.plot(hours, lambda_C, "--", color="black", label="Internal price of C", linewidth=1.5)
-    ax1.plot(hours, p, color="tab:purple", label="Day-ahead price", linewidth=2)
-    ax1.fill_between(hours, exp_price, imp_price, color="tab:purple", alpha=0.15, label="Meter export-import price")
-    ax2.plot(hours, cap, "--", color="black", label="Contract import cap", linewidth=2)
+        ax1.step(T, E(r.hourly["posted_price"]), where="post", color=_RUN_COLOURS[k], label=f"Posted price: {label}",
+                 linewidth=2)
+        ax2.step(T, E(r.hourly["import"]), where="post", color=_RUN_COLOURS[k], label=f"Grid import: {label}",
+                 linewidth=2)
+    ax1.step(T, E(lambda_C), "--", where="post", color="black", label="Internal price of C", linewidth=1.5)
+    ax1.step(T, E(p), where="post", color="tab:purple", label="Day-ahead price", linewidth=2)
+    ax1.fill_between(T, E(exp_price), E(imp_price), step="post", color="tab:purple", alpha=0.15,
+                     label="Meter export-import price")
+    ax2.step(T, E(cap), "--", where="post", color="black", label="Contract import cap", linewidth=2)
     top = 1.25 * max(np.max(imp_price), np.max(lambda_C))                # a price at the bound X is written, not drawn
     for k, (label, r) in enumerate(runs.items()):
         for t, v in zip(hours, r.hourly["posted_price"]):
             if v > top:
-                ax1.annotate(f"{v:.1f}", (t, top), xytext=(0, -14), textcoords="offset points", ha="center",
+                ax1.annotate(f"{v:.1f}", (t + 0.5, top), xytext=(0, -14), textcoords="offset points", ha="center",
                              fontsize=8, color=_RUN_COLOURS[k], arrowprops={"arrowstyle": "->", "color": _RUN_COLOURS[k]})
     ax1.set_ylim(top=top)
     ax1.set(title="DP: posted prices for each step", ylabel="Price (DKK/kWh)")
     ax2.set(title="DP: grid import and capacity limit for each step", xlabel="Hour of day",
-            ylabel="Energy (kWh)", xticks=hours)
+            ylabel="Energy (kWh)", xticks=T, xlim=(0, len(hours)))
     for ax in (ax1, ax2):
         ax.grid(True, alpha=0.25)
         ax.legend()
