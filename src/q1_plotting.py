@@ -142,7 +142,8 @@ def plot_member_benefits(
     positions = np.arange(len(asset_types))
     width = 0.65
     fig, ax = plt.subplots(figsize=(10, 6))
-    bottoms = np.zeros(len(asset_types))
+    pos_bottoms = np.zeros(len(asset_types))     # gains stack upwards, losses downwards
+    neg_bottoms = np.zeros(len(asset_types))
     for member in members:
         benefits = np.array(
             [
@@ -154,6 +155,7 @@ def plot_member_benefits(
         )
         if not np.any(benefits):
             continue
+        bottoms = np.where(benefits >= 0, pos_bottoms, neg_bottoms)
         ax.bar(
             positions,
             benefits,
@@ -161,7 +163,8 @@ def plot_member_benefits(
             bottom=bottoms,
             label=member.consumer_id,
         )
-        bottoms += benefits
+        pos_bottoms += np.maximum(benefits, 0.0)
+        neg_bottoms += np.minimum(benefits, 0.0)
     ax.axhline(0, color="black", linewidth=0.8)
     ax.set(
         title=f"{mode.upper()} contract: operating-cost benefit by asset type",
@@ -172,7 +175,7 @@ def plot_member_benefits(
     ax.grid(axis="y", alpha=0.25)
     ax.legend(title="Member", ncol=2)
     fig.tight_layout()
-    path = output_dir / "q1_member_benefits.png"
+    path = output_dir / f"q1_member_benefits_{mode}.png"
     fig.savefig(path, dpi=160)
     plt.close(fig)
     return path
@@ -232,6 +235,8 @@ def plot_dso_view(grid, output_dir: Path | str, beta: float = 0.75, base_phi: fl
     output_dir = Path(output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
     selected = grid[np.isclose(grid["beta"], beta)].sort_values("phi")
+    if selected.empty:
+        raise ValueError(f"the sweep has no beta = {beta}; add it to --q1-betas for the DSO view")
     phi = selected["phi"].to_numpy()
     colors = {"I": "tab:orange", "C": "tab:blue"}
     fig, ax = plt.subplots(figsize=(6.2, 3.9))
@@ -294,11 +299,11 @@ class Question1Plotter:
     def __init__(self, output_dir: Path | str):
         self.output_dir = Path(output_dir)
 
-    def gain_map(self, grid) -> Path:
-        return plot_gain_map(grid, self.output_dir)
+    def gain_map(self, grid, base: tuple[float, float] = (0.75, 1.3)) -> Path:
+        return plot_gain_map(grid, self.output_dir, base=base)
 
-    def dso_view(self, grid) -> Path:
-        return plot_dso_view(grid, self.output_dir)
+    def dso_view(self, grid, beta: float = 0.75, base_phi: float = 1.3) -> Path:
+        return plot_dso_view(grid, self.output_dir, beta=beta, base_phi=base_phi)
 
     def member_gains(self, members) -> Path:
         return plot_member_gains(members, self.output_dir)

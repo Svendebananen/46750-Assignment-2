@@ -28,7 +28,7 @@ with the package is size-limited and cannot solve the full community models.
 | 1 | `python main.py --q1` | Run the comparison, contract sweep, and settlement analyses |
 | 2 | `python main.py --q2-dp --q2-ir` | Run Question 2 dynamic pricing with budget balance and individual-rationality requirements |
 | 3 | `python main.py --q3` | Run the scenario study, stochastic experiments, out-of-sample evaluation, and figures |
-| Tests | `python main.py --unit-tests` | Run fast data-loader and CLI tests without solving models |
+| Tests | `python main.py --unit-tests` | Run the fast tests: data loader, CLI, and DP at C's internal prices (a few seconds) |
 | Question 3 validation | `python main.py --q3-validation` | Run the unit tests and Question 3 scenario/model checks |
 
 Question 1 experiments can be run separately with `--q1-base`, `--q1-sweep`, or `--q1-settlement`. Question 2 options
@@ -44,10 +44,46 @@ default solver limits; use `--q3-validation --q3-validation-only V1 V2` or
 `--q3-validation --q3-validation-time-limit 60` to shorten it. The old `--test`, `--test-only`, and
 `--test-time-limit` validation options remain accepted as aliases.
 
-Results and figures are written under `results/q1`, `results/q2`, and
-`results/q3`, according to the question that produced them. The default community is `base`; select
-another community file with `--community NAME`, or load a different day with `--day d1` through `--day d7` for the
-deterministic models. The stochastic Question 3 study uses day `d1`.
+Results and figures are written under `results/<community>/q1`, `results/<community>/q2`, and
+`results/<community>/q3` (`results/base/...` for the base case), according to the question that produced them. The
+default community is `base`; select another community file with `--community NAME`, or load a different day with
+`--day d1` through `--day d7`. The day is not part of the output path, so a run for another day overwrites the d1
+results. The report uses day `d1` for all questions.
+
+## Settings and seeds that change the results
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `--final-soc` | `initial` | Battery end-of-day state of charge equal to the initial one (all questions); `free` removes the condition |
+| `--battery-end-value` | `0` | Value of the energy left in a battery at the end of the day (DKK/kWh); with `--final-soc free` and 0 the batteries end empty for free (a warning is printed) |
+| `--q2-ir-penalty` | `0.6` | Penalty per DKK of individual-rationality violation in DP; Question 3 uses the same value |
+| `--q2-ir-bench` | `best` | IR benchmark: min(C^R, C^I) per member; Question 3 uses the same rule |
+| `--q2-reg` | `1e-3` | Weight of the price regularization towards C's internal prices |
+| Question 3 scenarios | seed 1, nested | In-sample sets N = 3, 5, 7, 10: the first N scenarios of one draw |
+| Question 3 out-of-sample | seed 1000, 100 scenarios | The same set for every model (`--q3-seed-out`, `--q3-n-out`) |
+| Question 3 validation | seed 1 | `--q3-validation-seed` |
+
+Each Question 3 run stores its settings in `q3_meta.json`; a finished run solved with other settings stops
+`--q3-runs` and `--q3-evaluate` instead of being reused.
+
+Commands for the sweeps in the report: Question 1 `python main.py --q1-sweep` (defaults `--q1-betas 0 0.25 0.5 0.75 1`
+and `--q1-phis 0.7 0.8 0.9 1.0 1.15 1.3 1.6 2.0`); Question 2 cap sweep
+`python main.py --q2-dp --q2-ir --q2-cap-f 1.0 1.15 1.3 1.45`.
+
+## Data
+
+| File | Content |
+|---|---|
+| `data/appliance_params.json` | Appliance catalogue: flexible loads FL_L1-FL_L4 (linear disutility 0.25, 0.5, 1.0, 2.0 DKK/kWh, at most 1 kWh deviation per hour), PV system PV_01_S (3 kW), battery BAT_01_S (2 kWh) |
+| `data/bus_params.json` | Connection point: day-1 day-ahead prices, grid tariffs 0.5 (import) and 0.4 (export) DKK/kWh |
+| `data/weekly_profiles.json` | Seven daily profiles d1-d7: day-ahead prices, PV availability, reference load factor (d1 is the base case) |
+| `data/params_community_base.json` | The 16 members of the base community: connection bus and appliances |
+| `data/dso_contract_params.json` | Contract: discount beta, penalty alpha, the cap of every day, cap rule, reference import without contract, individual caps and shares kappa_i |
+| `data/preference_uncertainty_params.json` | Question 3 uncertainty: scaled Beta distributions of the profile (and of the disutility slope as a variation), merging into joint scenarios, scenario sizes |
+| `data/*.png`, `data/*.svg` | Figures of the assignment (community setup, Question 3 scenarios) |
+
+The members are built from these files by `src/data_loader.py`; Question 3 scenarios by
+`src/q3_scenario_generation.py` and `src/q3_scenario_data.py`.
 
 ## Project layout
 
@@ -80,6 +116,11 @@ average kW over that hour); power and capacity limits are in kW; energy prices
 and tariffs are in DKK/kWh; costs, revenues, and settlements are in DKK; and
 battery terminal values are in DKK/kWh. Indices, probabilities, ratios, flags,
 and solver settings are dimensionless. 
+
+### `src/data_loader.py`
+
+- `load_community(community, day, data_dir)` — Inputs: community name, day (`d1`-`d7`), data folder. Returns the members as `InputData` records plus the contract.
+- `apply_final_soc_rule(community, rule, end_value_DKK_per_kWh)` — Inputs: loaded community, `"initial"` or `"free"`, battery end value. Sets every battery's end-of-day state of charge; warns when it is free and stored energy has no value. Returns the community.
 
 ### `src/cli.py`
 
@@ -165,7 +206,7 @@ and solver settings are dimensionless.
 
 - `solve_dp(com, args, lam_C, label, budget_balance, ir_benchmark)` — Inputs: community, CLI/model settings, C prices (DKK/kWh), label, and optional requirements. Builds/solves a DP variant; returns `None` if no solution is available.
 - `asset_type(m)` — Input: member data. Returns the PV/battery asset label.
-- `member_order(members)` — Input: member records. Returns indices ordered by asset type and load slope.
+- `member_order(members)` — Input: member records. Returns the members ordered by asset type and load slope.
 - `ir_benchmark_costs(R, I, rule)` — Inputs: R/I results and benchmark rule. Returns member benchmark costs (DKK).
 - `q2_metrics(r, com, prices)` — Inputs: run results, community, and prices (DKK/kWh). Returns community metrics (DKK/day, kWh/day, and kW).
 - `member_table(r, R, I, bench, members)` — Inputs: run, R/I references, benchmark costs (DKK), and members. Returns per-member cost and benefit table (DKK).
@@ -173,7 +214,6 @@ and solver settings are dimensionless.
 - `write_latex(df, path, caption, label, digits)` — Inputs: table and LaTeX metadata. Writes a LaTeX table; returns no value.
 - `write_latex.fmt(v)` — Input: a table cell. Returns its formatted LaTeX representation.
 - `scaled_cap(com, f)` — Inputs: community and dimensionless cap factor. Returns a copy with scaled community/member capacities (kW).
-- `dual_settlement_costs(C, lam_C)` — Inputs: C results and internal prices (DKK/kWh). Returns member settlement costs (DKK).
 - `run_dp_case(com, args, out, plots)` — Inputs: community, run settings, output path, and plot flag. Returns results for C/R/I and DP steps.
 - `run_dp(com, args, results_dir)` — Inputs: community, run settings, and results directory. Runs Question 2 experiments; no return value.
 - `DynamicPricingExperiment.__init__(results_dir)` — Input: results directory. Initializes Question 2 output paths; no return value.
@@ -300,3 +340,7 @@ and solver settings are dimensionless.
 - `CommunityLoaderTests.test_base_community_has_consistent_hourly_data()` — Checks consistency of base-community hourly data; returns no value.
 - `CommunityLoaderTests.test_loading_another_day_updates_profiles_consistently()` — Checks that selecting another day updates profiles consistently; returns no value.
 - `CommunityLoaderTests.test_unknown_community_reports_a_clear_error()` — Checks that an unknown community produces a clear error; returns no value.
+
+### `tests/test_q2_model.py`
+
+- `DynamicPricingAtInternalPricesTests` — With the prices fixed at C's internal prices: DP's welfare equals C's cost, complementarity holds, every member's DP cost equals its own LP best response, and C's member costs equal the Question 1 settlement.

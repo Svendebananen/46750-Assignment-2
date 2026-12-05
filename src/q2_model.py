@@ -45,7 +45,6 @@ class DynamicPricingCommunityModel(CommunityContractCommunityModel):
         self.method, self.M_P, self.M_D = method, M_P, M_D
         self.X = float(max(data.energy_price)) + self.members[0].import_tariff + data.contract.penalty_DKK_per_kWh
         self.reg_weight, self.reg_reference = reg_weight, reg_reference
-        self.pairs = []          # (name, slack, multiplier), used by validate()
         self.dual = {}           # all multipliers, by name
         self.pairs = []          # (name, slack, multiplier, M_P, M_D), used by validate()
         self.tight_M = tight_M   # True: one M^P and one M^D per complementarity set
@@ -110,6 +109,8 @@ class DynamicPricingCommunityModel(CommunityContractCommunityModel):
             upper = d.load_upper_kWh if d.load_upper_kWh is not None else [d.load_max_kWh] * d.n_hours
             L, dev = self.var["load"], self.var["deviation"]
             battery = _battery_parameters(d) if d.has_battery else None
+            if d.min_daily_energy_kWh is None:
+                D["min"][i].UB = 0.0              # no daily minimum: its multiplier must not enter the stationarity
 
             # ---- 5a: multipliers of this member's PV and battery
             # PV: hours without sun have both PV bounds binding (degenerate) -> no pair, PV is already forced to 0
@@ -140,8 +141,7 @@ class DynamicPricingCommunityModel(CommunityContractCommunityModel):
                     nxt = (-self.terminal_value + (D["final"][i] if i in D.get("final", {}) else 0)) if t == last else -phi[t + 1]
                     m.addConstr(phi[t] + nxt - D["E_lo"][i][t] + D["E_up"][i][t] == 0, name=f"st_E_{i}_{t}")
 
-            # ---- 5c: complementarity (primal feasibility is already enforced by model C's constraints)
-             # ---- per-set big-M bounds (used only when tight_M=True)
+            # ---- per-set big-M bounds (used only when tight_M=True)
             X, cL, cPV, ref = self.X, d.linear_disutility, d.pv_marginal_cost, d.reference_load
             # ---- 5c: complementarity (primal feasibility is already enforced by model C's constraints)
             #      self._compl(slack, multiplier, name, M^P, M^D)

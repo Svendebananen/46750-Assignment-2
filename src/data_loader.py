@@ -35,6 +35,7 @@ from __future__ import annotations
 
 import copy
 import json
+import warnings
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -414,6 +415,22 @@ def _contract(dso: dict, members: list[InputData], day: str, community_is_base: 
         reference_model_R=dict(dso.get("reference_model_R_by_day", {}).get(day, {})),
         raw=dso,
     )
+
+
+def apply_final_soc_rule(community: CommunityData, rule: str = "initial",
+                         end_value_DKK_per_kWh: float | None = None) -> CommunityData:
+    """Battery end-of-day state of charge of every member: "initial" = equal to its initial state (as in the reference
+    of the contract file; the default of every question), "free" = no end condition. Modifies and returns ``community``.
+    With "free", pass the value of stored energy used by the models: at 0 the batteries empty for free (warning)."""
+    if rule not in ("initial", "free"):
+        raise ValueError('final SOC rule must be "initial" or "free"')
+    if rule == "free" and not end_value_DKK_per_kWh:
+        warnings.warn('final SOC "free" with a battery end value of 0: every battery ends the day empty, '
+                      'its stored energy is free (use --battery-end-value or --final-soc initial)', stacklevel=2)
+    for m in community.members:
+        if m.has_battery:
+            m.battery_final_soc_kWh = m.battery_initial_soc_kWh if rule == "initial" else None
+    return community
 
 
 def load_community(community: str = "base", day: str = "d1", data_dir: Path | str = DATA_DIR) -> CommunityData:

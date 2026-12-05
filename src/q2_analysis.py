@@ -165,21 +165,6 @@ def scaled_cap(com, f: float):
         individual_capacity_limit_kW={k: v * s for k, v in c.individual_capacity_limit_kW.items()}))
 
 
-def dual_settlement_costs(C, lam_C) -> dict:
-    """Each member's cost in C when settled at C's internal prices lambda_t^C (the settlement of Question 1)."""
-    costs = {}
-    for i, d in enumerate(C.members):
-        cost = 0.0
-        for t in C.T:
-            pv = C._member_var("pv", i, t)
-            cost += (lam_C[t] * C.var["net_consumption"][i, t].X + d.pv_marginal_cost * (pv.X if hasattr(pv, "X") else 0.0)
-                     + d.linear_disutility * C.var["deviation"][i, t].X)
-        if d.has_battery:
-            cost -= C.terminal_value * C.var["soc"][i][max(C.T)].X
-        costs[d.consumer_id] = float(cost)
-    return costs
-
-
 def run_dp_case(com, args, out, plots: bool = True) -> list[dict]:
     """C, R, I, then the DP steps for one contract: tables T1, T2, member tables, figures."""
     import json
@@ -190,8 +175,6 @@ def run_dp_case(com, args, out, plots: bool = True) -> list[dict]:
     rc = C.solve()
     lam_C = internal_price_of_C(C)
     rc.hourly["excess"] = [C.var["excess"][t].X for t in C.T]
-    rc.meta["member_operating_costs_meter_split"] = rc.meta["member_operating_costs"]
-    rc.meta["member_operating_costs"] = dual_settlement_costs(C, lam_C)     # C settled at its internal prices (Q1)
     R = CommunityModel(com, contract_mode=ContractMode.NONE,
                        battery_end_soc_value_DKK_per_kWh=args.battery_end_value).build().solve()
     I = CommunityModel(com, contract_mode=ContractMode.INDIVIDUAL,
